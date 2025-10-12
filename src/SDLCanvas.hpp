@@ -12,6 +12,7 @@ namespace kray {
             void createRenderer(const char *title, int w, int h, SDL_WindowFlags flags);
 
         public:
+            SDLCanvas(const char *title, int w, int h);
             SDLCanvas(int width, int height);
             virtual void setPixel(int x, int y, Color c);
             ~SDLCanvas();

@@ -6,6 +6,11 @@
 
 using namespace::kray;
 
+SDLCanvas::SDLCanvas(const char *title, int width, int height) : Canvas(width, height)
+{
+    this->createRenderer(title, width, height);
+}
+
 SDLCanvas::SDLCanvas(int width, int height) : Canvas(width, height)
 {
     this->createRenderer("SDLCanvas", width, height);

@@ -14,5 +14,13 @@ namespace kray {
             {
                 return static_cast<float>(width) / static_cast<float>(height);
             }
+            int getWidth()
+            {
+                return width;
+            }
+            int getHeight()
+            {
+                return height;
+            }
     };
 }

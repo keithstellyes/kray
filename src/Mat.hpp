@@ -91,7 +91,7 @@ namespace kray {
             }
             // book doesn't saw we need to do this, but it seems more inline
             // with online examples
-            constexpr Mat3 cofactorMat()
+            constexpr Mat3 cofactorMat() const
             {
                 Mat3 result;
                 for(int row = 0; row < 3; row++) {
@@ -151,6 +151,38 @@ namespace kray {
                 m[1][2] = -std::sin(radians);
                 m[2][1] = std::sin(radians);
                 m[2][2] = std::cos(radians);
+                return m;
+            }
+
+            constexpr static Mat4 rotY(float radians)
+            {
+                Mat4 m = Mat4::identity();
+                m[0][0] = cos(radians);
+                m[0][2] = sin(radians);
+                m[2][0] = -sin(radians);
+                m[2][2] = cos(radians);
+                return m;
+            }
+
+            constexpr static Mat4 rotZ(float radians)
+            {
+                Mat4 m = Mat4::identity();
+                m[0][0] = cos(radians);
+                m[0][1] = -sin(radians);
+                m[1][0] = sin(radians);
+                m[1][1] = cos(radians);
+                return m;
+            }
+
+            constexpr static Mat4 shearing(float xy, float xz, float yx, float yz, float zx, float zy)
+            {
+                Mat4 m = Mat4::identity();
+                m[0][1] = xy;
+                m[0][2] = xz;
+                m[1][0] = yx;
+                m[1][2] = yz;
+                m[2][0] = zx;
+                m[2][1] = zy;
                 return m;
             }
 
@@ -289,6 +321,16 @@ namespace kray {
                 }
                 return m;
             }
+            friend std::ostream& operator<<(std::ostream& os, const Mat4 &m) {
+                os << '|' << m[0][0] << ' ' << m[0][1] << ' ' << m[0][2] << ' ' << m[0][3] << "|\n";
+                os << '|' << m[1][0] << ' ' << m[1][1] << ' ' << m[1][2] << ' ' << m[1][3] << "|\n";
+                os << '|' << m[2][0] << ' ' << m[2][1] << ' ' << m[2][2] << ' ' << m[2][3] << "|\n";
+                os << '|' << m[3][0] << ' ' << m[3][1] << ' ' << m[3][2] << ' ' << m[3][3] << "|\n";
+
+
+                return os;
+            }
+
 
             class Row {
                 // TODO probably better to do something other than a basic C pointer for the *operator

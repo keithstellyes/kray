@@ -1,17 +1,15 @@
 #include <numbers>
 
 #include "tuples.hpp"
-#include "Color.hpp"
+#include "Light.hpp"
 #include "Mat.hpp"
+#include "Ray.hpp"
+#include "World.hpp"
 
 #include <gtest/gtest.h>
 
 
 using namespace::kray;
-
-void PrintTo(const Point& p, std::ostream* os) {
-    *os << p.x << "," << p.y << "," << p.z;
-}
 
 const static double PI = std::numbers::pi;
 
@@ -186,13 +184,186 @@ TEST(Chapter4, _)
     ASSERT_EQ(Mat4::scaling(-1, 1, 1) * Point(2, 3, 4), Point(-2, 3, 4));
 }
 
-TEST(Chapter4, Rotations)
+TEST(Chapter4, xRotation)
 {
     ASSERT_EQ(Mat4::rotX(PI / 4) * Point(0, 1, 0), Point(0, std::sqrt(2) / 2.0, std::sqrt(2)/2.0));
+    Point theInverted = Mat4::rotX(PI / 4).invert() * Point(0, 1, 0);
+    ASSERT_EQ(theInverted.x, 0);
+    ASSERT_FLOAT_EQ(theInverted.y, std::sqrt(2) / 2.0);
+    ASSERT_FLOAT_EQ(theInverted.z, -std::sqrt(2) / 2.0);
+
     Point pfq = Mat4::rotX(PI / 2) * Point(0, 1, 0);
     ASSERT_FLOAT_EQ(pfq.x, 0);
-    ASSERT_FLOAT_EQ(pfq.y, 0);
+    ASSERT_NEAR(pfq.y, 0, .000001);
     ASSERT_FLOAT_EQ(pfq.z, 1);
+}
+
+TEST(Chapter4, yRotation)
+{
+    Point p(0, 0, 1);
+    Mat4 hq = Mat4::rotY(PI/4);
+    Mat4 fq = Mat4::rotY(PI/2);
+    ASSERT_EQ(hq*p, Point(sqrt(2)/2, 0, sqrt(2)/2));
+    Point fqp = fq*p;
+    ASSERT_FLOAT_EQ(fqp.x, 1);
+    ASSERT_NEAR(fqp.y, 0, .0000001);
+    ASSERT_NEAR(fqp.z, 0, .0000001);
+}
+
+TEST(Chapter4, zRotation)
+{
+    Point p(0, 1, 0);
+    Mat4 hq = Mat4::rotZ(PI/4);
+    Mat4 fq = Mat4::rotZ(PI/2);
+    ASSERT_EQ(hq*p, Point(-sqrt(2)/2, sqrt(2)/2, 0));
+    Point fqp = fq*p;
+    ASSERT_FLOAT_EQ(fqp.x, -1);
+    ASSERT_NEAR(fqp.y, 0, .0000001);
+    ASSERT_FLOAT_EQ(fqp.z, 0);
+}
+
+TEST(Chapter4, shearing)
+{
+    Mat4 m1 = Mat4::shearing(1, 0, 0, 0, 0, 0);
+    ASSERT_EQ(m1 * Point(2, 3, 4), Point(5, 3, 4));
+    Mat4 m2 = Mat4::shearing(0, 1, 0, 0, 0, 0);
+    ASSERT_EQ(m2 * Point(2, 3, 4), Point(6, 3, 4));
+    Mat4 m3 = Mat4::shearing(0, 0, 1, 0, 0, 0);
+    ASSERT_EQ(m3 * Point(2, 3, 4), Point(2, 5, 4));
+    Mat4 m4 = Mat4::shearing(0, 0, 0, 1, 0, 0);
+    ASSERT_EQ(m4 * Point(2, 3, 4), Point(2, 7, 4));
+    Mat4 m5 = Mat4::shearing(0, 0, 0, 0, 1, 0);
+    ASSERT_EQ(m5 * Point(2, 3, 4), Point(2, 3, 6));
+    Mat4 m6 = Mat4::shearing(0, 0, 0, 0, 0, 1);
+    ASSERT_EQ(m6 * Point(2, 3, 4), Point(2, 3, 7));
+
+}
+
+TEST(Chapter4, chain)
+{
+    Mat4 a = Mat4::rotX(PI / 2);
+    Mat4 b = Mat4::scaling(5, 5, 5);
+    Mat4 c = Mat4::translation(10, 5, 7);
+    Mat4 t = c*b*a;
+    ASSERT_EQ(t * Point(1, 0, 1), Point(15, 0, 7));
+}
+
+TEST(Chapter5, BasicIntersections)
+{
+    Ray r(Point(0, 0, -5), Vec3(0, 0, 1));
+    Shape s(ShapeType::Sphere);
+    std::vector<Intersection> xs;
+    xs.push_back(Intersection(4.0, s));
+    xs.push_back(Intersection(6.0, s));
+    ASSERT_EQ(r.intersect(s), xs);
+
+    std::vector<Intersection> hxs;
+    hxs.push_back(Intersection(-1, s));
+    hxs.push_back(Intersection(1, s));
+    ASSERT_EQ(hit(hxs), std::optional<Intersection>(Intersection(1, s)));
+    std::vector<Intersection> nohits;
+    nohits.push_back(Intersection(-2, s));
+    nohits.push_back(Intersection(-1, s));
+    ASSERT_EQ(hit(nohits), std::nullopt);
+}
+
+TEST(Chapter5, Transforms)
+{
+    Ray r(Point(1, 2, 3), Vec3(0, 1, 0));
+    Ray r2 = r *Mat4::translation(3, 4, 5);
+    ASSERT_EQ(r2, Ray(Point(4, 6, 8), Vec3(0, 1, 0)));
+    ASSERT_EQ(r * Mat4::scaling(2, 3, 4), Ray(Point(2, 6, 12), Vec3(0, 3, 0)));
+    Shape s(ShapeType::Sphere, Mat4::scaling(2, 2, 2));
+    std::vector<Intersection> xs;
+    xs.push_back(Intersection(3, s));
+    xs.push_back(Intersection(7, s));
+    ASSERT_EQ(Ray(Point(0, 0, -5), Vec3(0, 0, 1)).intersect(s), xs);
+    Shape far(ShapeType::Sphere, Mat4::translation(5, 0, 0));
+    ASSERT_EQ(Ray(Point(0, 0, -5), Vec3(0, 0, 1)).intersect(far).size(), 0);
+}
+
+TEST(Chapter6, normalAt)
+{
+    Shape s(ShapeType::Sphere);
+    ASSERT_EQ(s.normalAt(Point(1, 0, 0)), Vec3(1, 0, 0));
+    Vec3 n = s.normalAt(Point(3 * sqrt(3), 3*sqrt(3), 3*sqrt(3)));
+    ASSERT_FLOAT_EQ(n.x, n.normalize().x);
+    ASSERT_FLOAT_EQ(n.y, n.normalize().y);
+    ASSERT_FLOAT_EQ(n.z, n.normalize().z);
+}
+
+TEST(Chapter6, normalAtTransformed)
+{
+    Shape s(ShapeType::Sphere);
+    s.transform = Mat4::translation(0, 1, 0);
+    Vec3 n = s.normalAt(Point(0, 1.70711, -.70711));
+    Vec3 expectV = Vec3(0, 0.70711, -.70711);
+    ASSERT_EQ(n.x, expectV.x);
+    ASSERT_NEAR(n.y, expectV.y, .00001);
+    ASSERT_NEAR(n.z, expectV.z, .00001);
+
+    s.transform = Mat4::scaling(1, .5, 1) * Mat4::rotZ(PI / 5.0);
+    n = s.normalAt(Point(0, sqrt(2)/2.0, -sqrt(2)/2.0));
+    expectV = Vec3(0, .97014, -.24254);
+    ASSERT_NEAR(n.x, expectV.x, .00001);
+    ASSERT_NEAR(n.y, expectV.y, .00001);
+    ASSERT_NEAR(n.z, expectV.z, .00001);
+}
+
+TEST(Chapter6, Reflect)
+{
+    ASSERT_EQ(Vec3(1, -1, 0).reflect(Vec3(0, 1, 0)), Vec3(1, 1, 0));
+    Vec3 reflectOffSlantedSurface =Vec3(0, -1, 0).reflect(Vec3(sqrt(2)/2, sqrt(2)/2, 0));
+    ASSERT_NEAR(reflectOffSlantedSurface.x, 1, .00001);
+    ASSERT_NEAR(reflectOffSlantedSurface.y, 0, .00001);
+    ASSERT_NEAR(reflectOffSlantedSurface.y, 0, .00001);
+}
+
+TEST(Chapter6, Lighting)
+{
+    Material m;
+    Point p;
+    Color c1 = doLight(m, PointLight(Point(0, 0, -10), Color(1, 1, 1)),
+            p, Vec3(0, 0, -1), Vec3(0, 0, -1));
+    float cf = 1.9;
+    ASSERT_NEAR(c1.r, cf, .00001);
+    ASSERT_NEAR(c1.g, cf, .00001);
+    ASSERT_NEAR(c1.b, cf, .00001);
+
+    Color c2 = doLight(m, PointLight(Point(0, 0, -10), Color(1, 1, 1)), p, Vec3(0, sqrt(2)/2.0, -sqrt(2)/2.0), Vec3(0, 0, -1));
+    ASSERT_NEAR(c2.r, 1.0, .00001);
+    ASSERT_NEAR(c2.g, 1.0, .00001);
+    ASSERT_NEAR(c2.b, 1.0, .00001);
+
+    Color c3 = doLight(m, PointLight(Point(0, 10, -10), Color(1, 1, 1)), p, Vec3(0, 0, -1), Vec3(0, 0, -1));
+    cf = .7364;
+    ASSERT_NEAR(c3.r, cf, .00001);
+    ASSERT_NEAR(c3.g, cf, .00001);
+    ASSERT_NEAR(c3.b, cf, .00001);
+
+    Color c4 = doLight(m, PointLight(Point(0, 10, -10), Color(1, 1, 1)), p, Vec3(0, -sqrt(2)/2.0, -sqrt(2)/2.0), Vec3(0, 0, -1));
+    cf = 1.6364;
+    ASSERT_NEAR(c4.r, cf, .0001);
+    ASSERT_NEAR(c4.g, cf, .0001);
+    ASSERT_NEAR(c4.b, cf, .0001);
+
+    Color c5 = doLight(m, PointLight(Point(0, 0, 10), Color(1, 1, 1)), p, Vec3(0, 0, -1), Vec3(0, 0, -1));
+    ASSERT_NEAR(c5.r, .1, .00001);
+    ASSERT_NEAR(c5.g, .1, .00001);
+    ASSERT_NEAR(c5.b, .1, .00001);
+}
+
+TEST(Chapter7, WorldIntersect)
+{
+    World w;
+    Shape s1, s2;
+    s1.material.color = Color(.8, 1.0, .6);
+    s1.material.diffuse = .7;
+    s1.material.specular = .2;
+    s2.transform = Mat4::scaling(.5, .5, .5);
+    w.addShape(s1);
+    w.addShape(s2);
+    std::vector<Intersection> xs = Ray(Point(0, 0, -5), Vec3(0, 0, 1)).intersect(w);
 }
 
 int main(int argc, char **argv)
